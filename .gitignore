@@ -6,3 +6,5 @@ node_modules/
 .data/
 alpaca.md
 instruction.md
+
+.vercel
