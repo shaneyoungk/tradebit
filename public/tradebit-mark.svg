@@ -1,0 +1,18 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="tradebitTop" x1="84" y1="80" x2="418" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00B85A"/>
+      <stop offset="0.55" stop-color="#10E86A"/>
+      <stop offset="1" stop-color="#82FF4E"/>
+    </linearGradient>
+    <linearGradient id="tradebitStem" x1="176" y1="426" x2="401" y2="124" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#10E86A"/>
+      <stop offset="0.52" stop-color="#00C75A"/>
+      <stop offset="1" stop-color="#004B2C"/>
+    </linearGradient>
+  </defs>
+  <path d="M57 204C67 113 143 52 249 45H444C420 124 365 160 294 177C229 193 180 226 145 282C115 330 102 385 108 438C77 384 57 296 57 204Z" fill="url(#tradebitTop)"/>
+  <path d="M255 456C246 380 260 312 304 265C343 223 392 196 444 159C430 246 379 297 317 329C256 361 220 397 206 465C223 466 239 463 255 456Z" fill="#006D39"/>
+  <path d="M206 465C216 383 254 327 315 294C364 267 409 230 444 159C435 248 388 313 325 350C270 382 236 419 224 475C217 473 211 469 206 465Z" fill="url(#tradebitStem)"/>
+  <path d="M108 438C100 370 115 309 151 259C184 215 232 188 297 171C355 156 401 119 444 45C426 123 376 169 308 195C245 219 204 255 177 308C151 359 143 412 146 463C132 457 119 449 108 438Z" fill="url(#tradebitTop)" fill-opacity=".96"/>
+</svg>
