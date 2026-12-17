@@ -2,6 +2,8 @@
 
 Tradebit is a focused paper-trading workspace for researching U.S. equities, comparing market movement, managing a personal watchlist, and placing guarded paper orders.
 
+Try the deployed application at [tradebit.vercel.app](https://tradebit.vercel.app).
+
 The project was built as an end-to-end take-home trading app. It is designed as a foundation a product team can continue building on, rather than a static visual prototype.
 
 ## Current implementation snapshot
