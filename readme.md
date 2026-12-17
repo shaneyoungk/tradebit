@@ -517,19 +517,23 @@ notepad .env.local
 
 Do not create `.env.local` inside `app/`, `components/`, or `lib/`. Next.js loads it from the project root, and the `.gitignore` rule prevents it from being committed.
 
-### 4. Configure production persistence with Neon
+### 4. Configure persistence with Neon (optional locally, required for deployment)
 
-The deployed Vercel project uses a dedicated Neon PostgreSQL database. Neon is provisioned through the [Vercel Marketplace integration](https://vercel.com/marketplace/neon), which injects `DATABASE_URL` into the project environments. The repository does not require a database URL for local development: leave `DATABASE_URL` commented in `.env.local` and the app uses the ignored `.data/` development fallback.
+The deployed Vercel project uses a dedicated Neon PostgreSQL database. Neon is provisioned through the [Vercel Marketplace integration](https://vercel.com/marketplace/neon), which injects `DATABASE_URL` into the project environments. Vercel is only the hosting layer: the application connects to Neon through a normal PostgreSQL URL, so the same production adapter can run from a local Node process without Vercel CLI, `.vercel`, or Vercel environment configuration.
 
-If you are deploying your own copy, install Neon from the Vercel project dashboard, connect it to the project, and select the free plan if appropriate for your test deployment. Do not reuse another application's database. After connecting the integration, redeploy so the schema is created automatically by the server-side repository adapter.
+For a local-only run, leave `DATABASE_URL` commented in `.env.local` and the app uses the ignored `.data/` development fallback. For the same durable persistence behavior as production, create your own free Neon project from the [Neon console](https://console.neon.tech/), create a database, and copy its pooled connection string. Do not use Tradebit's production connection string or another application's database.
 
-For a local environment connected to the same database, obtain a development connection string from Neon and add it manually to `.env.local`:
+Add your own Neon connection string manually to `.env.local`:
 
 ```env
 DATABASE_URL=postgresql://user:password@host/database?sslmode=require
 ```
 
 Never commit this value. It is a database credential.
+
+When `DATABASE_URL` is present, the first authenticated request creates the required `tradebit_users` and `tradebit_sessions` tables and indexes automatically. The same `lib/neon-user-store.ts` adapter is then used locally and in deployment. Each developer should use a separate Neon database so local accounts, balances, watchlists, and paper orders cannot mix with anyone else's data.
+
+If you are deploying your own copy on Vercel, install Neon from the Vercel project dashboard, connect it to the project, and select the free plan if appropriate for your test deployment. The integration injects the same `DATABASE_URL`; no Vercel-specific code path is required.
 
 ### 5. Create Alpaca paper-trading credentials
 
