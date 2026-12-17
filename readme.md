@@ -17,7 +17,7 @@ Tradebit is now wired as a complete authenticated application rather than a pres
 
 The repository intentionally keeps the implementation seams visible for review: browser components own interaction and presentation, Next.js route handlers form the backend-for-frontend boundary, server-only modules own credentials and persistence, and the user store is replaceable by a transactional database without changing the page contracts.
 
-> **Development note:** the local JSON user store is suitable for a single-process evaluation environment only. Do not commit `.env.local`, `alpaca.md`, `.data/`, or provider credentials. Use `.env.example` as the public configuration contract.
+> **Persistence note:** deployed environments use a dedicated Neon PostgreSQL database connected through Vercel. Local development can omit `DATABASE_URL` and use the ignored `.data/` fallback. Do not commit `.env.local`, `alpaca.md`, `.data/`, or provider credentials. Use `.env.example` as the public configuration contract.
 
 ## What the app does
 
@@ -105,7 +105,7 @@ Tradebit deliberately separates market data from user data.
 
 Authentication is available through `/login` and `/signup`. A successful login creates a server-side session record for the registered user and sets only an opaque, HTTP-only `tradebit_user_session` token in the browser. Account, portfolio, order, watchlist, and alert APIs resolve the user from that session; the browser cannot choose a `userId`.
 
-Local user data is written to `.data/tradebit-users.json`. The `.data/` directory is ignored by Git, created with restricted permissions, and written through a temporary file followed by an atomic rename. This is enough to make the single-process local implementation predictable, but it is still intended for development only. A production deployment should use a transactional database with authenticated sessions, authorization checks, audit logging, and encrypted backups.
+In local development without `DATABASE_URL`, user data is written to `.data/tradebit-users.json`. The `.data/` directory is ignored by Git, created with restricted permissions, and written through a temporary file followed by an atomic rename. Deployed environments use Neon PostgreSQL through Vercel. The Neon adapter stores the user-owned ledger as JSONB behind normalized user/session tables and performs mutations in database transactions with row locking, preserving the repository contract without coupling routes to SQL.
 
 ## Security model
 
@@ -129,7 +129,7 @@ The controls currently implemented are:
 | Browser and framing attacks | `next.config.mjs` supplies CSP, `frame-ancestors`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `nosniff`, and production HSTS headers. | Establishes a defense-in-depth browser policy at the application boundary. |
 | Stream lifecycle abuse | The Alpaca WebSocket is shared by active subscribers, subscriptions are reference-counted, idle sockets close, provider messages are parsed defensively, and disconnected SSE clients are cleaned up. | Prevents abandoned browser tabs from retaining upstream subscriptions and keeps bad provider messages from crashing the stream. |
 
-The important boundary is explicit: market data is public reference data, while every user-owned resource is resolved from an authenticated server session. The current authentication implementation is appropriate for a local take-home and demonstrates the boundary; production must still add email verification, password recovery, MFA or passkeys, durable distributed rate limiting, durable idempotency records, a transactional database, session/device management, and an append-only audit trail.
+The important boundary is explicit: market data is public reference data, while every user-owned resource is resolved from an authenticated server session. Neon now provides durable production persistence for credentials, sessions, balances, positions, orders, watchlists, alerts, and equity history. Email verification, password recovery, MFA or passkeys, durable distributed rate limiting, durable idempotency records, session/device management, and an append-only audit trail remain deliberate production-hardening follow-ups.
 
 ### Authentication and session flow
 
@@ -219,7 +219,10 @@ lib/
   alpaca-stream.ts                 Server-side market WebSocket bridge
   market-catalog.ts                Curated symbols, profiles, groups, and series
   user-session.ts                  Server-only user identity seam
-  user-store.ts                    Local per-user account state
+  user-store.ts                    Persistence adapter (Neon in deployment, local fallback)
+  neon-user-store.ts               Neon schema, transactions, and user/session persistence
+  user-store-local.ts              Single-process development fallback
+  user-store-types.ts              Shared user-domain types
   trading-risk.ts                  Order guardrail defaults
 .agents/skills/                    Committed AI design and engineering guidance
 public/                             Tradebit brand assets
@@ -283,9 +286,9 @@ This is an adapter pattern with a practical benefit: the chart, market table, ca
 
 The login and signup routes establish an authenticated session before a user-owned resource can be read or changed. API routes verify the HTTP-only `tradebit_user_session` cookie on the server, call `getRequiredUserId()`, and then read or mutate only that user's record. No client request is allowed to choose a `userId` for an account, order, position, or watchlist operation.
 
-`lib/user-store.ts` is deliberately repository-like: route handlers ask for a user or perform an update without knowing whether the backing store is a JSON file, a database, or another persistence system. The local implementation uses `.data/tradebit-users.json` and serializes read-modify-write operations through a queue. That protects local development from overlapping writes in a single Node process while keeping the replacement point clear.
+`lib/user-store.ts` is deliberately repository-like: route handlers ask for a user or perform an update without knowing whether the backing store is a JSON file, a database, or another persistence system. When `DATABASE_URL` is present, the adapter selects `lib/neon-user-store.ts`, creates the required tables and indexes idempotently, and executes user mutations inside a PostgreSQL transaction. Without that variable, local development selects `lib/user-store-local.ts` and serializes `.data/tradebit-users.json` writes through a queue. This keeps the local setup lightweight while preventing the deployed app from relying on an ephemeral serverless filesystem.
 
-The local file is intentionally a small, auditable implementation rather than a claim of production-grade identity infrastructure. A production version should move users and sessions into a transactional database or managed identity provider, add account recovery and verification, rotate or revoke sessions by device, and enforce authorization at the same server boundary.
+The production schema intentionally keeps the application ledger in a `state JSONB` column while indexing identity and session fields relationally. This is a pragmatic migration boundary for the current take-home: routes keep their stable domain contract, account/order/watchlist changes commit atomically, and future iterations can normalize high-volume order and audit tables without rewriting the frontend. Neon is the database; Prisma was not added because an ORM would introduce another abstraction without solving persistence and would be disproportionate to this bounded repository seam.
 
 ### 6. Orders use one mutation boundary
 
@@ -406,15 +409,16 @@ The same pattern is used for watchlist updates, price alerts, account data, posi
 | Server-sent events | Bridge server-side Alpaca updates to browser clients. | SSE is one-way, which is sufficient here; a collaborative or bidirectional product would need WebSockets. |
 | REST plus streaming | Use REST for initial/recovery state and a stream for quote freshness. | Two paths must be kept consistent, but the result is more resilient than relying on a socket alone. |
 | CSS tokens and custom primitives | Keep the visual system in the repository rather than adopting a large UI kit. | This gives precise product control, but the team owns component accessibility and consistency. |
-| Local JSON store | Avoid database setup for the evaluation while demonstrating user-scoped behavior, password hashing, and session persistence. | It is single-process storage and must be replaced before multi-instance deployment. |
+| Neon repository adapter | Use managed PostgreSQL with Vercel environment injection, transactional updates, and row locking while preserving the application-owned repository contract. | The current JSONB state column is optimized for a bounded evaluation; high-scale analytics and audit history should later use dedicated relational tables. |
+| Local JSON fallback | Keep first-run development possible without provisioning a database; serialized writes make the fallback predictable. | It is single-process storage and must not be used as the production deployment database. |
 | Provider reference pricing | Use Alpaca market data to price paper fills without sending brokerage orders. | It is not a real execution model; production trading would require broker integration, order lifecycle events, and reconciliation. |
 
 ## Production evolution
 
 The current implementation intentionally makes the seams visible. Before treating it as a production financial application, I would make the following changes:
 
-1. Replace the local credential/session store with a verified authentication provider or transactional identity database, then add email verification, session/device management, recovery, and MFA or passkeys.
-2. Replace the JSON store with a transactional database. Add database constraints, migrations, indexes for user/symbol queries, and an append-only order/audit history.
+1. Add a verified authentication provider or extend the Neon-backed identity layer with email verification, session/device management, recovery, and MFA or passkeys.
+2. Evolve the Neon JSONB ledger into dedicated relational tables for orders, positions, watchlists, alerts, and append-only audit history, using versioned migrations and stronger database constraints.
 3. Move the Alpaca stream into a shared market-data worker or pub/sub layer so multiple application instances do not each maintain independent provider connections.
 4. Add runtime schema validation for every external payload and request body, with generated API contracts or OpenAPI documentation where the API surface expands.
 5. Move rate limits and idempotency records to durable shared infrastructure, then add structured audit events, provider reconciliation, and explicit order lifecycle states before supporting anything beyond paper execution.
@@ -513,13 +517,27 @@ notepad .env.local
 
 Do not create `.env.local` inside `app/`, `components/`, or `lib/`. Next.js loads it from the project root, and the `.gitignore` rule prevents it from being committed.
 
-### 4. Create Alpaca paper-trading credentials
+### 4. Configure production persistence with Neon
+
+The deployed Vercel project uses a dedicated Neon PostgreSQL database. Neon is provisioned through the [Vercel Marketplace integration](https://vercel.com/marketplace/neon), which injects `DATABASE_URL` into the project environments. The repository does not require a database URL for local development: leave `DATABASE_URL` commented in `.env.local` and the app uses the ignored `.data/` development fallback.
+
+If you are deploying your own copy, install Neon from the Vercel project dashboard, connect it to the project, and select the free plan if appropriate for your test deployment. Do not reuse another application's database. After connecting the integration, redeploy so the schema is created automatically by the server-side repository adapter.
+
+For a local environment connected to the same database, obtain a development connection string from Neon and add it manually to `.env.local`:
+
+```env
+DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+```
+
+Never commit this value. It is a database credential.
+
+### 5. Create Alpaca paper-trading credentials
 
 Use the official [Alpaca authentication guide](https://docs.alpaca.markets/us/v1.1/docs/authentication-1), [paper-trading documentation](https://docs.alpaca.markets/us/docs/paper-trading), and [Alpaca dashboard](https://app.alpaca.markets/). Create or select a paper-trading account, then generate a paper API key pair from the dashboard. Paper credentials are different from live-trading credentials and must be used with the paper endpoint.
 
 Tradebit uses Alpaca's market-data services for stock snapshots, historical bars, and the WebSocket quote stream. The relevant API references are the [historical market-data API](https://docs.alpaca.markets/us/docs/historical-api) and [real-time stock data stream](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data).
 
-### 5. Add the values to `.env.local`
+### 6. Add the values to `.env.local`
 
 Replace the placeholders with the paper credentials created in the previous step:
 
@@ -533,7 +551,7 @@ ALPACA_DATA_FEED=iex
 
 The keys used during the original local test run are intentionally not included in this repository. Even if keys are disposable, one-time, or limited to paper trading, they still grant access to an Alpaca account and can be copied, abused, or flagged by secret scanners. Keep them in your untracked `.env.local` only. If a key has been pasted into chat, a screenshot, a public issue, or a repository, revoke it and create a replacement in Alpaca before continuing.
 
-The legacy `alpaca.md` file is ignored by Git and is not read by the application; it may contain local connection notes, so it should remain outside commits. Password hashing uses a per-user random salt; production should move the local users/session file to a transactional database or managed identity provider before deployment.
+The legacy `alpaca.md` file is ignored by Git and is not read by the application; it may contain local connection notes, so it should remain outside commits. Password hashing uses a per-user random salt, and production user/session data is stored through the Neon-backed repository adapter.
 
 ## Run locally
 
@@ -600,8 +618,8 @@ When extending the app, keep the same workflow: read the relevant skill before c
 ## Known boundaries
 
 - This is a paper-trading application. It does not place real brokerage orders.
-- Local login/signup and server-side session authorization are implemented, but the JSON user store is not a production identity platform. Email verification, recovery, MFA/passkeys, device/session management, and a transactional database remain deployment requirements.
-- The local JSON user store is suitable for a take-home or single-process development environment, not multi-instance production traffic.
+- Local login/signup and server-side session authorization are implemented. Production persistence uses Neon; email verification, recovery, MFA/passkeys, and device/session management remain deployment hardening requirements.
+- The local JSON user store is suitable for a take-home or single-process development environment, not multi-instance production traffic. Vercel deployments use Neon instead.
 - Rate limiting is process-local and idempotency state is stored with the local user record. Multi-instance production needs shared durable infrastructure.
 - The current CSP allows inline styles/scripts required by the present Next.js development surface. A stricter production policy should move to nonces or hashes and remove development-only allowances.
 - The order idempotency implementation treats the key as the retry identity; production should persist and compare a request fingerprint so the same key cannot be reused with a different payload.
