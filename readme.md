@@ -29,7 +29,7 @@ The repository intentionally keeps the implementation seams visible for review: 
 - Organizes discovery into popular names, top gainers, top losers, and index funds.
 - Provides responsive navigation, keyboard-accessible controls, error boundaries, loading states, empty states, and recovery actions.
 
-## Senior frontend overhaul
+## Frontend overhaul
 
 The interface is organized around a decision journey rather than a single component-heavy dashboard:
 
@@ -446,13 +446,48 @@ The repository currently relies on the manual checklist below for these flows; t
 
 ## Configuration
 
-Create a local environment file from the example:
+The application reads Alpaca configuration on the server. The browser never receives these values.
+
+### 1. Open the project directory
+
+If your terminal is currently in the `GlobalPay` parent folder, change into the Tradebit app directory first:
+
+```powershell
+cd "C:\Users\surface pro7\Desktop\Projects\GlobalPay\Sarwa"
+```
+
+You can verify that you are in the correct folder with:
+
+```powershell
+Get-ChildItem package.json, .env.example
+```
+
+### 2. Create `.env.local`
+
+The recommended option is to copy the committed template:
 
 ```powershell
 Copy-Item .env.example .env.local
 ```
 
-Set the values in `.env.local`:
+If you prefer to create the file manually, create a new file named exactly `.env.local` in the project root—the same folder that contains `package.json`—then open it in your editor:
+
+```powershell
+New-Item -ItemType File -Path .env.local
+notepad .env.local
+```
+
+Do not create `.env.local` inside `app/`, `components/`, or `lib/`. Next.js loads it from the project root, and the `.gitignore` rule prevents it from being committed.
+
+### 3. Create Alpaca paper-trading credentials
+
+Use the official [Alpaca authentication guide](https://docs.alpaca.markets/us/v1.1/docs/authentication-1), [paper-trading documentation](https://docs.alpaca.markets/us/docs/paper-trading), and [Alpaca dashboard](https://app.alpaca.markets/). Create or select a paper-trading account, then generate a paper API key pair from the dashboard. Paper credentials are different from live-trading credentials and must be used with the paper endpoint.
+
+Tradebit uses Alpaca's market-data services for stock snapshots, historical bars, and the WebSocket quote stream. The relevant API references are the [historical market-data API](https://docs.alpaca.markets/us/docs/historical-api) and [real-time stock data stream](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data).
+
+### 4. Add the values to `.env.local`
+
+Replace the placeholders with the paper credentials created in the previous step:
 
 ```env
 ALPACA_API_KEY=your_key_here
@@ -462,7 +497,9 @@ ALPACA_DATA_URL=https://data.alpaca.markets
 ALPACA_DATA_FEED=iex
 ```
 
-Keep credentials server-side. Never expose them in client components, browser storage, committed documentation, screenshots, or public repositories. The legacy `alpaca.md` file is ignored by Git and is not read by the application; it may still contain sensitive connection details, so remove or rotate any credentials that have been shared outside the intended environment. Password hashing uses a per-user random salt; production should move the local users/session file to a transactional database or managed identity provider before deployment.
+The keys used during the original local test run are intentionally not included in this repository. Even if keys are disposable, one-time, or limited to paper trading, they still grant access to an Alpaca account and can be copied, abused, or flagged by secret scanners. Keep them in your untracked `.env.local` only. If a key has been pasted into chat, a screenshot, a public issue, or a repository, revoke it and create a replacement in Alpaca before continuing.
+
+The legacy `alpaca.md` file is ignored by Git and is not read by the application; it may contain local connection notes, so it should remain outside commits. Password hashing uses a per-user random salt; production should move the local users/session file to a transactional database or managed identity provider before deployment.
 
 ## Run locally
 
