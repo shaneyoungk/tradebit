@@ -448,21 +448,55 @@ The repository currently relies on the manual checklist below for these flows; t
 
 The application reads Alpaca configuration on the server. The browser never receives these values.
 
-### 1. Open the project directory
+### 1. Install the prerequisites
 
-If your terminal is currently in the `GlobalPay` parent folder, change into the Tradebit app directory first:
+On a new computer, install:
+
+- [Node.js 20 or newer](https://nodejs.org/en/download)
+- [Git](https://git-scm.com/downloads)
+
+Open a new terminal and confirm that both tools are available:
 
 ```powershell
-cd "C:\Users\surface pro7\Desktop\Projects\GlobalPay\Sarwa"
+node --version
+npm --version
+git --version
 ```
 
-You can verify that you are in the correct folder with:
+### 2. Clone the repository and open its directory
+
+Clone the project wherever you keep development work, then change into the directory created by Git:
+
+```powershell
+git clone https://github.com/shaneyoungk/tradebit.git
+cd tradebit
+```
+
+If the repository has already been downloaded, open a terminal in that project folder or use its local path. For example, on Windows:
+
+```powershell
+cd "C:\path\to\tradebit"
+```
+
+On macOS or Linux:
+
+```bash
+cd /path/to/tradebit
+```
+
+You are in the correct directory when these project files are present:
 
 ```powershell
 Get-ChildItem package.json, .env.example
 ```
 
-### 2. Create `.env.local`
+On macOS or Linux, use:
+
+```bash
+ls package.json .env.example
+```
+
+### 3. Create `.env.local`
 
 The recommended option is to copy the committed template:
 
@@ -479,13 +513,13 @@ notepad .env.local
 
 Do not create `.env.local` inside `app/`, `components/`, or `lib/`. Next.js loads it from the project root, and the `.gitignore` rule prevents it from being committed.
 
-### 3. Create Alpaca paper-trading credentials
+### 4. Create Alpaca paper-trading credentials
 
 Use the official [Alpaca authentication guide](https://docs.alpaca.markets/us/v1.1/docs/authentication-1), [paper-trading documentation](https://docs.alpaca.markets/us/docs/paper-trading), and [Alpaca dashboard](https://app.alpaca.markets/). Create or select a paper-trading account, then generate a paper API key pair from the dashboard. Paper credentials are different from live-trading credentials and must be used with the paper endpoint.
 
 Tradebit uses Alpaca's market-data services for stock snapshots, historical bars, and the WebSocket quote stream. The relevant API references are the [historical market-data API](https://docs.alpaca.markets/us/docs/historical-api) and [real-time stock data stream](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data).
 
-### 4. Add the values to `.env.local`
+### 5. Add the values to `.env.local`
 
 Replace the placeholders with the paper credentials created in the previous step:
 
