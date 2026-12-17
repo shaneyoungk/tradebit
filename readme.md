@@ -15,7 +15,7 @@ Tradebit is now wired as a complete authenticated application rather than a pres
 - **Recovery behavior:** the app has route and global error boundaries, degraded-data states, retry actions, optimistic watchlist rollback, expired-session handling, and explicit loading/empty states.
 - **Product surface:** the topbar profile menu is anchored to the profile control, the sidebar account menu remains independent, and navigation follows the journey from discovery to research, review, and portfolio history.
 
-The repository intentionally keeps the implementation seams visible for review: browser components own interaction and presentation, Next.js route handlers form the backend-for-frontend boundary, server-only modules own credentials and persistence, and the user store is replaceable by a transactional database without changing the page contracts.
+The repository intentionally keeps the implementation seams visible for review: browser components own interaction and presentation, Next.js route handlers form the backend-for-frontend boundary, server-only modules own credentials and persistence, and the user store can switch between the Neon production adapter and the local development fallback without changing page contracts.
 
 > **Persistence note:** deployed environments use a dedicated Neon PostgreSQL database connected through Vercel. Local development can omit `DATABASE_URL` and use the ignored `.data/` fallback. Do not commit `.env.local`, `alpaca.md`, `.data/`, or provider credentials. Use `.env.example` as the public configuration contract.
 
@@ -426,7 +426,7 @@ The current implementation intentionally makes the seams visible. Before treatin
 7. Add structured logs and metrics for stream health, provider latency, rejected orders, stale snapshots, and error-boundary recoveries.
 8. Introduce a query/cache layer such as SWR or React Query only when the number of independently refreshed resources justifies the additional client cache complexity.
 
-These are follow-up decisions, not claims that the current local JSON/session implementation is production-ready.
+These are follow-up decisions, not claims that the local development fallback is production-ready.
 
 ## Verification approach
 
